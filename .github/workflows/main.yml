@@ -1,0 +1,51 @@
+name: Ubuntu
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Update system
+      run: sudo apt-get update
+
+    - name: Install Tailscale
+      run: |
+        curl -fsSL https://tailscale.com/install.sh | sh
+
+    - name: Start Tailscale
+      env:
+        TS_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      run: |
+        sudo tailscale up --auth-key=${TS_AUTHKEY} --ssh
+        echo "Tailscale IP:"
+        tailscale ip -4
+
+    - name: Create RDP user with random password
+      id: randpass
+      run: |
+        PASS=$(openssl rand -base64 12)
+        echo "password=$PASS" >> $GITHUB_OUTPUT
+        sudo useradd -m -s /bin/bash RDP
+        echo "RDP:$PASS" | sudo chpasswd
+        sudo usermod -aG sudo RDP
+        echo "User RDP created."
+
+    - name: Show SSH instructions
+      run: |
+        echo "======================="
+        echo "USERNAME: RDP"
+        echo "PASSWORD: ${{ steps.randpass.outputs.password }}"
+        echo "TAILSCALE IP:"
+        tailscale ip -4
+        echo "======================="
+
+    - name: Keep alive for 6 hours
+      run: |
+        echo "RDP session running..."
+        sleep 21600   # 6 jam
+
